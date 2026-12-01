@@ -65,7 +65,9 @@ interface IPost {
 interface ContatoPerfil { id_contato: number; email: string | null; telefone: string | null; principal?: number | boolean; }
 interface EnderecoPerfil { id_endereco: number; rua: string; numero: string; bairro: string; municipio: string; cep: string; uf: string; complemento?: string | null; principal?: number | boolean; }
 const enderecoVazio = { rua: "", numero: "", bairro: "", municipio: "", cep: "", uf: "", complemento: "" };
-const formatarTelefone = (valor: string) => { const d = valor.replace(/\D/g, ""); return d.length === 11 ? `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}` : valor; };
+const formatarTelefone = (valor: string) => { const d = valor.replace(/\D/g, "").slice(0, 11); if (!d) return ""; if (d.length <= 2) return `(${d}`; if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`; return d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };
+const formatarCep = (valor: string) => { const d = valor.replace(/\D/g, "").slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
+const principalAtivo = (valor: any) => valor === true || valor === 1 || valor === "1";
 
 // Extrai registros dos formatos de resposta usados pelas rotas /pessoas.
 function extrairPessoas(valor: any, nivel = 0): any[] {
@@ -80,6 +82,151 @@ function extrairPessoas(valor: any, nivel = 0): any[] {
 }
 
 type Aba = "inicio" | "arquivados" | "posts" | "avaliacoes";
+
+/* =========================
+   COMPONENTES EXTERNOS
+   (declarados fora da tela para não remontarem a cada render)
+========================= */
+
+// Bloco pulsante usado nos "esqueletos" de carregamento
+function Esqueleto({ largura = "100%", altura = 14, raio = 8, style }: { largura?: number | string; altura?: number; raio?: number; style?: any }) {
+    const anim = useRef(new Animated.Value(0)).current;
+    useEffect(() => {
+        const loop = Animated.loop(Animated.sequence([
+            Animated.timing(anim, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            Animated.timing(anim, { toValue: 0, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        ]));
+        loop.start();
+        return () => loop.stop();
+    }, [anim]);
+    return (
+        <Animated.View
+            style={[
+                {
+                    width: largura as any,
+                    height: altura,
+                    borderRadius: raio,
+                    backgroundColor: "#EFE1E4",
+                    opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+                },
+                style,
+            ]}
+        />
+    );
+}
+
+function Loading({ texto, tipo = "geral" }: { texto: string; tipo?: "geral" | "posts" | "avaliacoes" }) {
+    return (
+        <View style={styles.carregando}>
+            {tipo === "posts" && (
+                <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={{ alignSelf: "stretch" }}>
+                    {[0, 1, 2].map(i => (
+                        <View key={i} style={styles.esqPostCard}>
+                            <Esqueleto altura={140} raio={0} />
+                            <View style={{ padding: 12, gap: 8 }}>
+                                <Esqueleto largura="80%" altura={14} />
+                                <Esqueleto largura="55%" altura={11} />
+                            </View>
+                        </View>
+                    ))}
+                </ScrollView>
+            )}
+            {tipo === "avaliacoes" && [0, 1].map(i => (
+                <View key={i} style={styles.esqReview}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <Esqueleto largura={43} altura={43} raio={22} />
+                        <View style={{ flex: 1, gap: 7 }}>
+                            <Esqueleto largura="45%" altura={12} />
+                            <Esqueleto largura="25%" altura={10} />
+                        </View>
+                    </View>
+                    <Esqueleto largura="35%" altura={14} style={{ marginTop: 14 }} />
+                    <Esqueleto altura={11} style={{ marginTop: 10 }} />
+                    <Esqueleto largura="70%" altura={11} style={{ marginTop: 7 }} />
+                </View>
+            ))}
+            <View style={styles.carregandoRodape}>
+                <ActivityIndicator size="small" color="#B01013" />
+                <Text style={styles.carregandoTexto}>{texto}</Text>
+            </View>
+        </View>
+    );
+}
+
+function PerfilSkeleton() {
+    const insets = useSafeAreaInsets();
+    return (
+        <View style={{ flex: 1 }}>
+            <View style={[styles.capa, { height: 140 + insets.top }]} />
+            <View style={{ paddingHorizontal: 18, marginTop: -48 }}>
+                <Esqueleto largura={96} altura={96} raio={48} style={{ borderWidth: 4, borderColor: "#FFF" }} />
+                <Esqueleto largura="60%" altura={24} style={{ marginTop: 14 }} />
+                <Esqueleto largura={120} altura={22} raio={11} style={{ marginTop: 10 }} />
+                <View style={{ flexDirection: "row", gap: 10, marginTop: 22 }}>
+                    {[0, 1, 2].map(i => (
+                        <View key={i} style={{ flex: 1 }}>
+                            <Esqueleto altura={96} raio={16} />
+                        </View>
+                    ))}
+                </View>
+                <Esqueleto altura={64} raio={16} style={{ marginTop: 18 }} />
+                <Esqueleto altura={160} raio={16} style={{ marginTop: 18 }} />
+            </View>
+            <View style={styles.carregandoRodape}>
+                <ActivityIndicator size="small" color="#B01013" />
+                <Text style={styles.carregandoTexto}>Preparando o perfil...</Text>
+            </View>
+        </View>
+    );
+}
+
+// Entrada suave, com atraso por item
+function Aparecer({ children, indice = 0, style }: { children: React.ReactNode; indice?: number; style?: any }) {
+    const anim = useRef(new Animated.Value(0)).current;
+    useEffect(() => {
+        Animated.timing(anim, {
+            toValue: 1,
+            duration: 420,
+            delay: Math.min(indice, 8) * 70,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+    }, [anim, indice]);
+    return (
+        <Animated.View
+            style={[
+                { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] },
+                style,
+            ]}
+        >
+            {children}
+        </Animated.View>
+    );
+}
+
+// Contador animado com estado próprio (não re-renderiza a tela inteira)
+function Estatistica({ icon, numero, texto }: { icon: any; numero: string; texto: string }) {
+    const [progresso, setProgresso] = useState(0);
+    useEffect(() => {
+        const anim = new Animated.Value(0);
+        const id = anim.addListener(({ value }) => setProgresso(value));
+        Animated.timing(anim, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+        return () => { anim.removeListener(id); anim.stopAnimation(); };
+    }, [numero]);
+    const valor = Number(String(numero).replace(",", "."));
+    const exibido = !Number.isFinite(valor) ? numero : (
+        String(numero).includes(",") || !Number.isInteger(valor)
+            ? (valor * progresso).toFixed(1).replace(".", ",")
+            : String(Math.round(valor * progresso))
+    );
+    return (
+        <View style={styles.estatistica}>
+            <View style={styles.estatisticaIconeNovo}><Ionicons name={icon} size={22} color="#B01013" /></View>
+            <Text style={styles.numero} numberOfLines={1} adjustsFontSizeToFit>{exibido}</Text>
+            <Text style={styles.label} numberOfLines={2}>{texto}</Text>
+        </View>
+    );
+}
 
 export default function PerfilScreen({ route, navigation }: any) {
     const idPessoa = Number(route?.params?.id_pessoa);
@@ -166,7 +313,6 @@ export default function PerfilScreen({ route, navigation }: any) {
     const [likesPosts, setLikesPosts] = useState<Record<number, {curtiu: boolean; totalLikes: number}>>({});
     const [likesCarregando, setLikesCarregando] = useState<Record<number, boolean>>({});
     const [carregandoFavorito, setCarregandoFavorito] = useState(false);
-    const [menuAberto, setMenuAberto] = useState(false);
     const [modalAvaliacaoAberto, setModalAvaliacaoAberto] = useState(false);
     const [notaSelecionada, setNotaSelecionada] = useState(0);
     const [tituloAvaliacao, setTituloAvaliacao] = useState("");
@@ -177,8 +323,20 @@ export default function PerfilScreen({ route, navigation }: any) {
     const [mapaCarregando, setMapaCarregando] = useState(false);
     const animacaoEntrada = useRef(new Animated.Value(0)).current;
     const pulsoMapa = useRef(new Animated.Value(0)).current;
-    const animacaoNumeros = useRef(new Animated.Value(0)).current;
-    const [progressoNumeros, setProgressoNumeros] = useState(0);
+
+    // Aviso de sucesso (substitui o Alert)
+    const [toast, setToast] = useState<{ titulo: string; texto: string } | null>(null);
+    const toastAnim = useRef(new Animated.Value(0)).current;
+    function mostrarToast(titulo: string, texto: string) {
+        setToast({ titulo, texto });
+        toastAnim.setValue(0);
+        Animated.sequence([
+            Animated.spring(toastAnim, { toValue: 1, friction: 7, useNativeDriver: true }),
+            Animated.delay(2600),
+            Animated.timing(toastAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
+        ]).start(({ finished }) => { if (finished) setToast(null); });
+    }
+
     const idCliente = clienteLogado ? contaLogada!.idCliente : 0;
     useEffect(() => {
         if (!clienteLogado || idCliente > 0 || !contaLogada?.id) return;
@@ -191,6 +349,8 @@ export default function PerfilScreen({ route, navigation }: any) {
         }).catch(error => console.warn("Não foi possível identificar o cadastro de cliente:", error));
         return () => { ativo = false; };
     }, [clienteLogado, idCliente, contaLogada?.id]);
+
+    // Curtidas: qualquer conta logada (cliente ou organização) pode curtir
     useEffect(() => {
         if (!posts.length) { setLikesPosts({}); return; }
         let ativo = true;
@@ -198,29 +358,32 @@ export default function PerfilScreen({ route, navigation }: any) {
             const id = Number(p.id_post);
             try {
                 const [contagem, verificacao] = await Promise.all([
-                    api.get('/likes/contar', {params: {id_post: id}}),
-                    clienteLogado ? api.get('/likes/verificar', {params: {id_post: id}}).catch(() => ({data: {curtiu: false}})) : Promise.resolve({data: {curtiu: false}})
+                    api.get('/likes/contar', { params: { id_post: id } }),
+                    contaLogada
+                        ? api.get('/likes/verificar', { params: { id_post: id, id_pessoa: contaLogada.id } }).catch(() => ({ data: { curtiu: false } }))
+                        : Promise.resolve({ data: { curtiu: false } }),
                 ]);
-                return {id, curtiu: Boolean(verificacao.data?.curtiu), totalLikes: Number(contagem.data?.total ?? 0)};
+                return { id, curtiu: Boolean(verificacao.data?.curtiu), totalLikes: Number(contagem.data?.total ?? 0) };
             } catch { return null; }
         })).then(resultados => {
             if (!ativo) return;
-            const novos: Record<number, {curtiu: boolean; totalLikes: number}> = {};
-            resultados.forEach(item => {if(item) novos[item.id] = {curtiu:item.curtiu,totalLikes:item.totalLikes};});
+            const novos: Record<number, { curtiu: boolean; totalLikes: number }> = {};
+            resultados.forEach(item => { if (item) novos[item.id] = { curtiu: item.curtiu, totalLikes: item.totalLikes }; });
             setLikesPosts(novos);
         });
-        return () => {ativo = false;};
-    }, [posts, clienteLogado]);
+        return () => { ativo = false; };
+    }, [posts, contaLogada?.id]);
+
     async function alternarCurtida(idPost?: number) {
         const id = Number(idPost);
         if (!id || likesCarregando[id]) return;
-        if (!clienteLogado) { Alert.alert('Curtir publicação', 'Entre com uma conta de cliente para curtir.'); return; }
-        setLikesCarregando(prev => ({...prev, [id]:true}));
+        if (!contaLogada) { Alert.alert('Curtir publicação', 'Entre na sua conta para curtir.'); return; }
+        setLikesCarregando(prev => ({ ...prev, [id]: true }));
         try {
-            const {data} = await api.post('/likes/toggle', {id_post:id});
-            setLikesPosts(prev => ({...prev, [id]:{curtiu:Boolean(data?.curtiu),totalLikes:Number(data?.totalLikes ?? prev[id]?.totalLikes ?? 0)}}));
-        } catch (e:any) {Alert.alert('Não foi possível curtir', e?.response?.data?.message ?? 'Verifique sua sessão e tente novamente.');}
-        finally {setLikesCarregando(prev => ({...prev,[id]:false}));}
+            const { data } = await api.post('/likes/toggle', { id_post: id, id_pessoa: contaLogada.id, tipo_usuario: contaLogada.tipo });
+            setLikesPosts(prev => ({ ...prev, [id]: { curtiu: Boolean(data?.curtiu), totalLikes: Number(data?.totalLikes ?? prev[id]?.totalLikes ?? 0) } }));
+        } catch (e: any) { Alert.alert('Não foi possível curtir', e?.response?.data?.message ?? 'Verifique sua sessão e tente novamente.'); }
+        finally { setLikesCarregando(prev => ({ ...prev, [id]: false })); }
     }
     function BotaoCurtir({post}:{post:IPost}) {
         const id = Number(post.id_post); const info = likesPosts[id];
@@ -245,13 +408,6 @@ export default function PerfilScreen({ route, navigation }: any) {
         loop.start();
         return () => loop.stop();
     }, [pulsoMapa]);
-
-    useEffect(() => {
-        animacaoNumeros.setValue(0);
-        const listener = animacaoNumeros.addListener(({ value }) => setProgressoNumeros(value));
-        Animated.timing(animacaoNumeros, { toValue: 1, duration: 1000, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-        return () => { animacaoNumeros.removeListener(listener); animacaoNumeros.stopAnimation(); };
-    }, [posts.length, avaliacoes.length, media, animacaoNumeros]);
 
     useEffect(() => {
         let ativo = true;
@@ -363,8 +519,8 @@ export default function PerfilScreen({ route, navigation }: any) {
 
     useEffect(() => { if (idPessoa > 0) carregarInformacoes(); }, [idPessoa]);
 
-    const contatoEmail = contatos.find(c => c.email && c.principal)?.email ?? contatos.find(c => c.email)?.email ?? organizacao?.email ?? "";
-    const contatoTelefone = contatos.find(c => c.telefone && c.principal)?.telefone ?? contatos.find(c => c.telefone)?.telefone ?? organizacao?.telefone ?? "";
+    const contatoEmail = contatos.find(c => c.email && principalAtivo(c.principal))?.email ?? contatos.find(c => c.email)?.email ?? organizacao?.email ?? "";
+    const contatoTelefone = contatos.find(c => c.telefone && principalAtivo(c.principal))?.telefone ?? contatos.find(c => c.telefone)?.telefone ?? organizacao?.telefone ?? "";
     const enderecoAtual = enderecos.find(e => Number(e.id_endereco) === Number(enderecoPreferidoId)) ?? enderecos[0];
     const textoEndereco = enderecoAtual
         ? [enderecoAtual.rua, enderecoAtual.numero, enderecoAtual.bairro, enderecoAtual.municipio, enderecoAtual.uf, enderecoAtual.cep].filter(Boolean).join(", ")
@@ -374,6 +530,7 @@ export default function PerfilScreen({ route, navigation }: any) {
         setSalvando(true); setErroEdicao("");
         try {
             await api.put(`/contatos/principal?id=${contato.id_contato}`, { id_pessoa: idPessoa });
+            setContatos(prev => prev.map(c => { const mesmaCategoria = contato.email ? !!c.email : !!c.telefone; return mesmaCategoria ? { ...c, principal: c.id_contato === contato.id_contato ? 1 : 0 } : c; }));
             await carregarInformacoes();
         } catch (e: any) { setErroEdicao(e?.response?.data?.message ?? "Não foi possível alterar o contato principal."); }
         finally { setSalvando(false); }
@@ -388,8 +545,7 @@ export default function PerfilScreen({ route, navigation }: any) {
         try {
             const { data } = await api.post("/contatos", { id_pessoa: idPessoa, email: modalNovoContato === "email" ? valor : null, telefone: modalNovoContato === "telefone" ? valor.replace(/\D/g, "") : null });
             const novoId = Number(data?.novo?.insertId ?? data?.novo?.id_contato);
-            const jaExistia = contatos.some(c => modalNovoContato === "email" ? !!c.email : !!c.telefone);
-            if (!jaExistia && novoId > 0) await api.put(`/contatos/principal?id=${novoId}`, { id_pessoa: idPessoa });
+            if (novoId > 0 && !contatos.some(c => modalNovoContato === "email" ? !!c.email && principalAtivo(c.principal) : !!c.telefone && principalAtivo(c.principal))) await api.put(`/contatos/principal?id=${novoId}`, { id_pessoa: idPessoa });
             setModalNovoContato(null); setNovoContato(""); await carregarInformacoes();
         } catch (e: any) { setErroEdicao(e?.response?.data?.message ?? "Não foi possível adicionar o contato."); }
         finally { setSalvando(false); }
@@ -561,7 +717,9 @@ export default function PerfilScreen({ route, navigation }: any) {
 
     async function compartilharPerfil() {
         try {
-            await Share.share({ message: `Conheça ${organizacao?.nome || "esta organização"} no TaDaKi!${enderecoOrganizacao ? `\nEndereço: ${enderecoOrganizacao}` : ""}` });
+            const nome = organizacao?.nome || "esta organização";
+            const mensagem = `✨ Olha que legal!\n\nConheça ${nome} no TaDaKi, uma plataforma que conecta clientes a organizações e pequenos empreendedores.\n\n💬 Confira as publicações, conheça melhor o negócio e veja as avaliações de outros clientes.${enderecoOrganizacao ? `\n\n📍 ${enderecoOrganizacao}` : ""}\n\nVamos valorizar os negócios locais! ❤️`;
+            await Share.share({ title: `Conheça ${nome} no TaDaKi`, message: mensagem });
         } catch { Alert.alert("Não foi possível compartilhar o perfil."); }
     }
 
@@ -594,7 +752,7 @@ export default function PerfilScreen({ route, navigation }: any) {
             setModalAvaliacaoAberto(false);
             setNotaSelecionada(0); setTituloAvaliacao(""); setComentarioAvaliacao("");
             await carregarAvaliacoes(idOrganizacao);
-            Alert.alert("Avaliação publicada", "Sua avaliação foi enviada com sucesso.");
+            mostrarToast("Obrigado pela avaliação!", "Ela já aparece no perfil.");
         } catch (e: any) {
             setErroAvaliacao(e?.response?.data?.message || "Não foi possível publicar a avaliação.");
         } finally { setEnviandoAvaliacao(false); }
@@ -613,7 +771,7 @@ export default function PerfilScreen({ route, navigation }: any) {
             setOrganizacao(prev => prev ? { ...prev, nome: nomeEditado.trim() } : prev);
             await carregarInformacoes();
             setEditando(false);
-            Alert.alert("Perfil atualizado", "Nome salvo com sucesso.");
+            mostrarToast("Perfil atualizado", "Os clientes já veem as mudanças.");
         } catch (e: any) { Alert.alert("Erro ao salvar", e?.response?.data?.message || "Não foi possível salvar o perfil."); }
         finally { setSalvando(false); }
     }
@@ -641,7 +799,7 @@ export default function PerfilScreen({ route, navigation }: any) {
         try {
             await api.patch(`/posts/desarquivar?id_post=${post.id_post}&id_organizacao=${organizacao?.id_organizacao}`);
             await Promise.all([carregarArquivados(), carregarPosts()]);
-            Alert.alert("Publicação restaurada", "A publicação foi desarquivada.");
+            mostrarToast("Publicação de volta!", "Ela voltou para o seu perfil.");
         } catch { Alert.alert("Erro", "Não foi possível desarquivar a publicação."); }
         finally { setDesarquivandoId(null); }
     }
@@ -654,17 +812,6 @@ export default function PerfilScreen({ route, navigation }: any) {
     /* =========================
        COMPONENTES
     ========================= */
-
-    function Loading({ texto }: { texto: string }) {
-        return (
-            <View style={styles.carregando}>
-                <ActivityIndicator size="large" color="#26303C" />
-                <Text style={styles.carregandoTexto}>
-                    {texto}
-                </Text>
-            </View>
-        );
-    }
 
     function SemPosts({ grande = false }: { grande?: boolean }) {
         return (
@@ -924,7 +1071,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                 />
 
                 {loadingPosts && (
-                    <Loading texto="Carregando posts..." />
+                    <Loading texto="Buscando as publicações..." tipo="posts" />
                 )}
 
                 {!loadingPosts && posts.length === 0 && (
@@ -939,11 +1086,10 @@ export default function PerfilScreen({ route, navigation }: any) {
                     >
                         {posts
                             .slice(0, 5)
-                            .map((post) => (
-                                <PostCard
-                                    key={post.id_post}
-                                    post={post}
-                                />
+                            .map((post, i) => (
+                                <Aparecer key={post.id_post} indice={i}>
+                                    <PostCard post={post} />
+                                </Aparecer>
                             ))}
                     </ScrollView>
                 )}
@@ -960,7 +1106,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                     </TouchableOpacity>
                 )}
                 {loading && (
-                    <Loading texto="Carregando avaliações..." />
+                    <Loading texto="Buscando as avaliações..." tipo="avaliacoes" />
                 )}
 
                 {!loading && avaliacoes.length === 0 && (
@@ -970,11 +1116,10 @@ export default function PerfilScreen({ route, navigation }: any) {
                 {!loading &&
                     avaliacoes
                         .slice(0, 5)
-                        .map((avaliacao) => (
-                            <AvaliacaoCard
-                                key={avaliacao.id_avaliacao}
-                                avaliacao={avaliacao}
-                            />
+                        .map((avaliacao, i) => (
+                            <Aparecer key={avaliacao.id_avaliacao} indice={i}>
+                                <AvaliacaoCard avaliacao={avaliacao} />
+                            </Aparecer>
                         ))}
 
                 {!loading && avaliacoes.length > 5 && (
@@ -1102,7 +1247,7 @@ export default function PerfilScreen({ route, navigation }: any) {
             await api.put(`/posts?id_post=${postEmEdicao.id_post}`, form, { headers: { "Content-Type": "multipart/form-data" } });
             setPostEmEdicao(null);
             await carregarPosts();
-            Alert.alert("Pronto", "Publicação atualizada com sucesso.");
+            mostrarToast("Publicação atualizada", "As mudanças já estão no ar.");
         } catch (e: any) {
             Alert.alert("Erro ao editar", e?.response?.data?.message ?? "Não foi possível editar a publicação.");
         } finally { setSalvandoPost(false); }
@@ -1120,7 +1265,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                     // Mesmo endpoint usado pelo Web para arquivar
                     await api.delete(`/posts?id_post=${post.id_post}`);
                     await carregarPosts();
-                    Alert.alert("Publicação arquivada", "Você pode restaurá-la na aba Arquivados.");
+                    mostrarToast("Publicação arquivada", "Você pode restaurá-la na aba Arquivados.");
                 } catch (e: any) {
                     Alert.alert("Erro ao arquivar", e?.response?.data?.message ?? "Não foi possível arquivar a publicação.");
                 } finally { setArquivandoPostId(null); }
@@ -1143,10 +1288,10 @@ export default function PerfilScreen({ route, navigation }: any) {
                     <TextInput style={styles.postsBuscaInputNova} value={buscaPosts} onChangeText={setBuscaPosts} placeholder="Pesquisar pelo título..." placeholderTextColor="#8C93A0" returnKeyType="search" />
                     {!!buscaPosts && <TouchableOpacity onPress={() => setBuscaPosts("")} accessibilityLabel="Limpar busca"><Ionicons name="close-circle" size={19} color="#8C93A0" /></TouchableOpacity>}
                 </View>
-                {loadingPosts ? <Loading texto="Carregando publicações..." /> : encontrados.length === 0 ? (
+                {loadingPosts ? <Loading texto="Buscando as publicações..." tipo="posts" /> : encontrados.length === 0 ? (
                     <View style={styles.postsVazioNovo}><Ionicons name="search-outline" size={32} color="#A2B9D5" /><Text style={styles.postsLegendaNova}>{buscaPosts ? "Nenhuma publicação encontrada para esta pesquisa." : "Nenhuma publicação encontrada."}</Text></View>
-                ) : encontrados.map(post => (
-                    <View key={post.id_post} style={styles.postsItemNovo}>
+                ) : encontrados.map((post, i) => (
+                    <Aparecer key={post.id_post} indice={i} style={styles.postsItemNovo}>
                         <View style={styles.postsItemTopoNovo}>
                             <View style={styles.postsItemIconeNovo}><Ionicons name="home" size={20} color="#B01013" /></View>
                             <View style={{ flex: 1 }}><Text style={styles.postsAutorNovo} numberOfLines={1}>{organizacao?.nome || "Organização"}</Text></View>
@@ -1158,7 +1303,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                         </View>}
                         <PostCompleto post={post} />
                         <BotaoCurtir post={post} />
-                    </View>
+                    </Aparecer>
                 ))}
             </View>
         );
@@ -1179,30 +1324,16 @@ export default function PerfilScreen({ route, navigation }: any) {
                         </TouchableOpacity>
                     )}
                 </View>
-                {loading ? <Loading texto="Carregando avaliações..." /> : (
+                {loading ? <Loading texto="Buscando as avaliações..." tipo="avaliacoes" /> : (
                     <>
                         <ResumoAvaliacoes />
-                        {avaliacoes.length === 0 ? <SemAvaliacoes /> : avaliacoes.map(a => <AvaliacaoCard key={a.id_avaliacao} avaliacao={a} />)}
+                        {avaliacoes.length === 0 ? <SemAvaliacoes /> : avaliacoes.map((a, i) => (
+                            <Aparecer key={a.id_avaliacao} indice={i}>
+                                <AvaliacaoCard avaliacao={a} />
+                            </Aparecer>
+                        ))}
                     </>
                 )}
-            </View>
-        );
-    }
-
-    function Estatistica({ icon, numero, texto }: { icon: any; numero: string; texto: string }) {
-        const valor = Number(String(numero).replace(",", "."));
-        const exibido = !Number.isFinite(valor) ? numero : (
-            String(numero).includes(",") || !Number.isInteger(valor)
-                ? (valor * progressoNumeros).toFixed(1).replace(".", ",")
-                : String(Math.round(valor * progressoNumeros))
-        );
-        return (
-            <View style={styles.estatistica}>
-                <View style={styles.estatisticaIconeNovo}><Ionicons name={icon} size={22} color="#B01013" /></View>
-                <View style={styles.estatisticaConteudoNovo}>
-                    <Text style={styles.numero} numberOfLines={1} adjustsFontSizeToFit>{exibido}</Text>
-                    <Text style={styles.label} numberOfLines={2}>{texto}</Text>
-                </View>
             </View>
         );
     }
@@ -1211,28 +1342,55 @@ export default function PerfilScreen({ route, navigation }: any) {
        TELA
     ========================= */
 
+    // Primeiro carregamento: esqueleto do perfil inteiro
+    if (loading && !organizacao) {
+        return (
+            <SafeAreaView style={styles.container} edges={["bottom"]}>
+                <PerfilSkeleton />
+            </SafeAreaView>
+        );
+    }
+
     return (
-        <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+        <SafeAreaView style={styles.container} edges={["bottom"]}>
             <Animated.View style={{ flex: 1, opacity: animacaoEntrada, transform: [{ translateY: animacaoEntrada.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
                 <ScrollView
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.scrollContent}
                 >
-                    {/* Cabeçalho do perfil, seguindo a estrutura de identidade do Web */}
+                    {/* Cabeçalho do perfil */}
                     <View style={styles.topoWeb}>
-                        <View style={styles.topoFerramentas}>
-                            <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-                                <Ionicons name="arrow-back" size={24} color="#A50910" />
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => setMenuAberto(true)} accessibilityLabel="Opções do perfil">
-                                <Ionicons name="ellipsis-horizontal" size={26} color="#A50910" />
-                            </TouchableOpacity>
+                        <View style={[styles.capa, { height: 88 + insets.top, paddingTop: insets.top + 12 }]}>
+                            <View style={styles.capaCirculoGrande} />
+                            <View style={styles.capaCirculoPequeno} />
+                            <View style={styles.topoFerramentas}>
+                                <TouchableOpacity style={styles.botaoCapa} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
+                                    <Ionicons name="arrow-back" size={22} color="#B01013" />
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.botaoCapa} onPress={compartilharPerfil} accessibilityLabel="Compartilhar perfil">
+                                    <Ionicons name="share-social-outline" size={22} color="#B01013" />
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                        <View style={styles.identidadeWeb}>
-                            <View style={styles.avatarWeb}><Ionicons name="home" size={45} color="#B01013" /></View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.nomeWeb}>{organizacao?.nome || "Organização"}</Text>
-                                <Text style={styles.categoriaWeb}>{categoria === NA ? "Organização" : categoria}</Text>
+                        <View style={styles.perfilCorpo}>
+                            <View style={styles.identidadeMobile}>
+                                <Animated.View style={[styles.avatarWeb, { transform: [{ scale: animacaoEntrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+                                    <Ionicons name="home" size={40} color="#B01013" />
+                                </Animated.View>
+                                <View style={styles.identidadeTextoMobile}>
+                                    <Text style={styles.nomeWeb}>{organizacao?.nome || "Organização"}</Text>
+                                    <View style={styles.linhaCategoria}>
+                                        <Text style={styles.categoriaWeb}>{categoria === NA ? "Organização" : categoria}</Text>
+                                        {avaliacoes.length > 0 && (
+                                            <View style={styles.notaChip}>
+                                                <Ionicons name="star" size={14} color="#D99318" />
+                                                <Text style={styles.reviewNotaTextoNovo}>{media}</Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                </View>
+                            </View>
+                            <View style={styles.acoesPerfilMobile}>
                                 {dono && <TouchableOpacity style={styles.editarWeb} onPress={() => { setNomeEditado(organizacao?.nome || ""); setErroEdicao(""); setEditando(true); }}><Ionicons name="pencil" size={15} color="#FFF" /><Text style={styles.editarTextoWeb}>Editar perfil</Text></TouchableOpacity>}
                                 {clienteLogado && !dono && (
                                     <TouchableOpacity style={styles.favoritoWeb} onPress={alternarFavorito} disabled={carregandoFavorito} accessibilityRole="button" accessibilityLabel={favoritado ? "Remover dos favoritos" : "Favoritar organização"}>
@@ -1241,38 +1399,34 @@ export default function PerfilScreen({ route, navigation }: any) {
                                     </TouchableOpacity>
                                 )}
                             </View>
+                            <View style={styles.contatosWeb}>
+                                {!!contatoEmail && (
+                                    <TouchableOpacity style={styles.contatoWeb} onPress={() => abrirContato("email")}>
+                                        <Ionicons name="mail-outline" size={21} color="#A50910" />
+                                        <View style={{ flex: 1 }}><Text style={styles.contatoRotulo}>E-mail</Text><Text style={styles.contatoValor}>{contatoEmail}</Text></View>
+                                    </TouchableOpacity>
+                                )}
+                                {!!contatoTelefone && (
+                                    <TouchableOpacity style={styles.contatoWeb} onPress={() => abrirContato("telefone")}>
+                                        <Ionicons name="call-outline" size={21} color="#A50910" />
+                                        <View style={{ flex: 1 }}><Text style={styles.contatoRotulo}>Telefone</Text><Text style={styles.contatoValor}>{formatarTelefone(contatoTelefone)}</Text></View>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
                         </View>
-                        <View style={styles.contatosWeb}>
-                            {!!contatoEmail && (
-                                <TouchableOpacity style={styles.contatoWeb} onPress={() => abrirContato("email")}>
-                                    <Ionicons name="mail-outline" size={21} color="#A50910" />
-                                    <View style={{ flex: 1 }}><Text style={styles.contatoRotulo}>E-mail</Text><Text style={styles.contatoValor}>{contatoEmail}</Text></View>
-                                </TouchableOpacity>
-                            )}
-                            {!!contatoTelefone && (
-                                <TouchableOpacity style={styles.contatoWeb} onPress={() => abrirContato("telefone")}>
-                                    <Ionicons name="call-outline" size={21} color="#A50910" />
-                                    <View style={{ flex: 1 }}><Text style={styles.contatoRotulo}>Telefone</Text><Text style={styles.contatoValor}>{formatarTelefone(contatoTelefone)}</Text></View>
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    </View>
-
-                    <View style={styles.localCompacto}>
-                        <View style={styles.localCompactoIcone}>
-                            <Animated.View style={{ position: "absolute", width: 38, height: 38, borderRadius: 19, backgroundColor: "#F8CDD3", opacity: pulsoMapa.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }), transform: [{ scale: pulsoMapa.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.9] }) }] }} />
-                            <Ionicons name="location" size={22} color="#B01013" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.localCompactoTitulo}>Onde nos encontrar</Text>
-                            <Text style={styles.localCompactoEndereco} numberOfLines={3}>{enderecoOrganizacao || "Endereço ainda não cadastrado"}</Text>
-                        </View>
-                        <TouchableOpacity style={[styles.localCompactoBotao, !enderecoOrganizacao && { opacity: .45 }]} disabled={!enderecoOrganizacao || mapaCarregando} onPress={abrirMapa}>
-                            <Ionicons name="map-outline" size={17} color="#FFF" /><Text style={styles.localCompactoBotaoTexto}>Ver mapa</Text>
-                        </TouchableOpacity>
                     </View>
 
                     {/* NAVEGAÇÃO */}
+                                            <View style={styles.localCompacto}>
+                            <View style={styles.localCompactoIcone}><Ionicons name="location" size={21} color="#B01013" /></View>
+                            <View style={{ flex: 1, minWidth: 130 }}>
+                                <Text style={styles.localCompactoTitulo}>Onde nos encontrar</Text>
+                                <Text style={styles.localCompactoEndereco} numberOfLines={2}>{enderecoOrganizacao || "Endereço ainda não cadastrado"}</Text>
+                            </View>
+                            <TouchableOpacity style={[styles.localCompactoBotao, !enderecoOrganizacao && { opacity: .45 }]} disabled={!enderecoOrganizacao || mapaCarregando} onPress={abrirMapa}>
+                                <Ionicons name="map-outline" size={17} color="#FFF" /><Text style={styles.localCompactoBotaoTexto}>Ver mapa</Text>
+                            </TouchableOpacity>
+                        </View>
                     <View style={styles.areaMenu}>
                         <View style={styles.menuNavegacao}>
                             <BotaoAba aba="inicio" icon="home-outline" />
@@ -1285,10 +1439,8 @@ export default function PerfilScreen({ route, navigation }: any) {
 
                         <View style={styles.linha} />
 
-                        {/* CONTEÚDO */}
-                        {abaSelecionada === "inicio" && (
-                            <AbaInicio />
-                        )}
+                        {/* CONTEÚDO (chamado como função para não remontar a cada render) */}
+                        {abaSelecionada === "inicio" && AbaInicio()}
 
                         {abaSelecionada === "arquivados" && dono && (
                             <View style={styles.secaoArquivadosNova}>
@@ -1301,7 +1453,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                                         <Ionicons name="refresh" size={20} color="#B01013" />
                                     </TouchableOpacity>
                                 </View>
-                                {loadingArquivados ? <Loading texto="Carregando arquivados..." /> : erroArquivados ? (
+                                {loadingArquivados ? <Loading texto="Buscando os arquivados..." /> : erroArquivados ? (
                                     <View style={styles.vazioArquivadosNovo}>
                                         <Ionicons name="alert-circle-outline" size={34} color="#B01013" />
                                         <Text style={styles.vazioTextoNovo}>{erroArquivados}</Text>
@@ -1314,7 +1466,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                                         <Text style={styles.vazioTextoNovo}>Os posts arquivados aparecerão aqui.</Text>
                                     </View>
                                 ) : arquivados.map((post, i) => (
-                                    <View key={post.id_post ?? i} style={styles.arquivadoCardNovo}>
+                                    <Aparecer key={post.id_post ?? i} indice={i} style={styles.arquivadoCardNovo}>
                                         <View style={styles.arquivadoEtiquetaNovo}>
                                             <Ionicons name="archive-outline" size={14} color="#B01013" />
                                             <Text style={styles.arquivadoEtiquetaTextoNovo}>Arquivado</Text>
@@ -1323,20 +1475,40 @@ export default function PerfilScreen({ route, navigation }: any) {
                                         <TouchableOpacity disabled={desarquivandoId === Number(post.id_post)} style={styles.restaurarBotaoNovo} onPress={() => Alert.alert("Restaurar publicação", `Deseja restaurar ${post.titulo || "esta publicação"}?`, [{ text: "Cancelar", style: "cancel" }, { text: "Restaurar", onPress: () => desarquivar(post) }])}>
                                             {desarquivandoId === Number(post.id_post) ? <ActivityIndicator color="#FFF" /> : <><Ionicons name="arrow-undo-outline" size={17} color="#FFF" /><Text style={styles.botaoAvaliarTextoNovo}>Restaurar publicação</Text></>}
                                         </TouchableOpacity>
-                                    </View>
+                                    </Aparecer>
                                 ))}
                             </View>
                         )}
-                        {abaSelecionada === "posts" && (
-                            <AbaPosts />
-                        )}
+                        {abaSelecionada === "posts" && AbaPosts()}
 
-                        {abaSelecionada === "avaliacoes" && (
-                            <AbaAvaliacoes />
-                        )}
+                        {abaSelecionada === "avaliacoes" && AbaAvaliacoes()}
+
+
                     </View>
                 </ScrollView>
             </Animated.View>
+
+            {/* Aviso de sucesso */}
+            {!!toast && (
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        styles.toast,
+                        {
+                            top: insets.top + 10,
+                            opacity: toastAnim,
+                            transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [-30, 0] }) }],
+                        },
+                    ]}
+                >
+                    <View style={styles.toastIcone}><Ionicons name="checkmark" size={20} color="#FFF" /></View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.toastTitulo}>{toast.titulo}</Text>
+                        <Text style={styles.toastTexto}>{toast.texto}</Text>
+                    </View>
+                </Animated.View>
+            )}
+
             <Modal transparent visible={!!postEmEdicao && dono} animationType="slide" onRequestClose={() => { if (!salvandoPost) setPostEmEdicao(null); }}>
                 <SafeAreaView style={styles.postEdicaoOverlayNova} edges={["top", "bottom"]}>
                     <ScrollView contentContainerStyle={styles.postEdicaoScrollNova} keyboardShouldPersistTaps="handled">
@@ -1363,6 +1535,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                         <View style={{ flex: 1 }}><Text style={styles.edicaoTitulo}>Editar perfil</Text><Text style={styles.edicaoSubtitulo}>Atualize as informações que os clientes veem na sua página.</Text></View>
                         <TouchableOpacity disabled={salvando} onPress={() => setEditando(false)}><Ionicons name="close-circle-outline" size={28} color="#B01013" /></TouchableOpacity>
                     </View>
+                    {!!erroEdicao && <View style={{ marginHorizontal: 18, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: "#FFF0F2", borderWidth: 1, borderColor: "#F2C6CD" }}><Text style={styles.erroWeb}>{erroEdicao}</Text></View>}
                     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.edicaoConteudo}>
                         <Text style={styles.edicaoSecao}>INFORMAÇÕES BÁSICAS</Text>
                         <Text style={styles.campoRotuloWeb}>Nome da organização *</Text>
@@ -1379,13 +1552,13 @@ export default function PerfilScreen({ route, navigation }: any) {
                                     <TouchableOpacity key={c.id_contato} disabled={salvando} style={styles.edicaoItem} onPress={() => tornarContatoPrincipal(c)}>
                                         <Ionicons name={tipo === "email" ? "mail-outline" : "call-outline"} size={19} color="#B01013" />
                                         <Text style={styles.edicaoItemTexto}>{tipo === "email" ? c.email : formatarTelefone(c.telefone || "")}</Text>
-                                        {!!c.principal && <Text style={styles.edicaoPrincipal}>Principal</Text>}
-                                        <Ionicons name={c.principal ? "checkmark-circle" : "ellipse-outline"} size={19} color={c.principal ? "#16804A" : "#8994A4"} />
+                                        {principalAtivo(c.principal) && <Text style={styles.edicaoPrincipal}>Principal</Text>}
+                                        <Ionicons name={principalAtivo(c.principal) ? "checkmark-circle" : "ellipse-outline"} size={19} color={principalAtivo(c.principal) ? "#16804A" : "#8994A4"} />
                                     </TouchableOpacity>
                                 ))}
                                 <TouchableOpacity style={styles.edicaoAdicionar} onPress={() => { setNovoContato(""); setErroEdicao(""); setModalNovoContato(tipo); }}><Ionicons name="add-circle-outline" size={20} color="#B01013" /><Text style={styles.edicaoAdicionarTexto}>Adicionar {tipo === "email" ? "e-mail" : "telefone"}</Text></TouchableOpacity>
                                 {modalNovoContato === tipo && <View style={styles.edicaoNovoBloco}>
-                                    <TextInput style={styles.campoInputWeb} placeholder={tipo === "email" ? "novo@email.com" : "(19) 99999-9999"} value={novoContato} onChangeText={setNovoContato} keyboardType={tipo === "email" ? "email-address" : "phone-pad"} autoCapitalize="none" />
+                                    <TextInput style={styles.campoInputWeb} placeholder={tipo === "email" ? "novo@email.com" : "(19) 99999-9999"} value={novoContato} onChangeText={valor => setNovoContato(tipo === "telefone" ? formatarTelefone(valor) : valor)} keyboardType={tipo === "email" ? "email-address" : "phone-pad"} autoCapitalize="none" />
                                     <View style={styles.edicaoAcoesLinha}><TouchableOpacity onPress={() => setModalNovoContato(null)} style={styles.cancelarWeb}><Text style={styles.cancelarTextoWeb}>Cancelar</Text></TouchableOpacity><TouchableOpacity disabled={salvando} onPress={cadastrarContato} style={styles.enviarWeb}><Text style={styles.enviarTextoWeb}>Adicionar</Text></TouchableOpacity></View>
                                 </View>}
                             </View>
@@ -1402,12 +1575,11 @@ export default function PerfilScreen({ route, navigation }: any) {
                         ))}
                         <TouchableOpacity style={styles.edicaoAdicionar} onPress={() => { setAdicionandoEndereco(!adicionandoEndereco); setErroEdicao(""); }}><Ionicons name={adicionandoEndereco ? "remove-circle-outline" : "add-circle-outline"} size={20} color="#B01013" /><Text style={styles.edicaoAdicionarTexto}>{adicionandoEndereco ? "Fechar endereço" : "Adicionar endereço"}</Text></TouchableOpacity>
                         {adicionandoEndereco && <View style={styles.edicaoNovoBloco}>
-                            <View style={styles.edicaoCepLinha}><TextInput style={[styles.campoInputWeb, { flex: 1 }]} value={novoEndereco.cep} onChangeText={cep => setNovoEndereco(e => ({ ...e, cep }))} placeholder="CEP" keyboardType="numeric" maxLength={9} /><TouchableOpacity style={styles.enviarWeb} onPress={preencherCep} disabled={buscandoCep}>{buscandoCep ? <ActivityIndicator color="#FFF" /> : <Text style={styles.enviarTextoWeb}>Confirmar CEP</Text>}</TouchableOpacity></View>
+                            <View style={styles.edicaoCepLinha}><TextInput style={[styles.campoInputWeb, { flex: 1 }]} value={novoEndereco.cep} onChangeText={cep => setNovoEndereco(e => ({ ...e, cep: formatarCep(cep) }))} placeholder="00000-000" keyboardType="numeric" maxLength={9} /><TouchableOpacity style={styles.enviarWeb} onPress={preencherCep} disabled={buscandoCep}>{buscandoCep ? <ActivityIndicator color="#FFF" /> : <Text style={styles.enviarTextoWeb}>Confirmar CEP</Text>}</TouchableOpacity></View>
                             {([ ["rua", "Rua"], ["numero", "Número"], ["bairro", "Bairro"], ["municipio", "Cidade"], ["uf", "UF"], ["complemento", "Complemento"] ] as const).map(([chave, rotulo]) => <View key={chave} style={{ marginTop: 12 }}><Text style={styles.campoRotuloWeb}>{rotulo}</Text><TextInput style={styles.campoInputWeb} value={novoEndereco[chave]} onChangeText={valor => setNovoEndereco(e => ({ ...e, [chave]: valor }))} placeholder={rotulo} /></View>)}
                             <TouchableOpacity style={[styles.enviarWeb, { marginTop: 15 }]} disabled={salvando} onPress={cadastrarEndereco}><Text style={styles.enviarTextoWeb}>Salvar novo endereço</Text></TouchableOpacity>
                         </View>}
                         {carregandoInformacoes && <ActivityIndicator color="#B01013" />}
-                        {!!erroEdicao && <Text style={styles.erroWeb}>{erroEdicao}</Text>}
                     </ScrollView>
                     <View style={styles.edicaoRodape}><TouchableOpacity style={styles.cancelarWeb} disabled={salvando} onPress={() => setEditando(false)}><Text style={styles.cancelarTextoWeb}>Cancelar</Text></TouchableOpacity><TouchableOpacity style={styles.enviarWeb} disabled={salvando} onPress={salvarPerfil}>{salvando ? <ActivityIndicator color="#FFF" /> : <Text style={styles.enviarTextoWeb}>Salvar alterações</Text>}</TouchableOpacity></View>
                 </SafeAreaView>
@@ -1577,20 +1749,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                 </View>
             </Modal>
 
-            <Modal transparent visible={menuAberto} animationType="fade" onRequestClose={() => setMenuAberto(false)}>
-                <View style={styles.fundoModal}>
-                    <View style={styles.cartaoModal}>
-                        <Text style={styles.tituloModal}>Organização</Text>
-                        <TouchableOpacity style={styles.itemModal} onPress={() => { setMenuAberto(false); compartilharPerfil(); }}>
-                            <Ionicons name="share-social-outline" size={20} color="#A50910" /><Text style={styles.itemModalTexto}>Compartilhar perfil</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.itemModal} onPress={() => { setMenuAberto(false); abrirMapa(); }}>
-                            <Ionicons name="location-outline" size={20} color="#A50910" /><Text style={styles.itemModalTexto}>Ver localização</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.fecharModal} onPress={() => setMenuAberto(false)}><Text style={styles.fecharModalTexto}>Fechar</Text></TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
+
         </SafeAreaView>
     );
 
@@ -1627,13 +1786,32 @@ export default function PerfilScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+    /* ---- Novos: capa, carregamento e aviso ---- */
+    capa: { height: 88, backgroundColor: "#FFF5F6", overflow: "hidden", paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 3, borderTopColor: "#B01013" },
+    capaCirculoGrande: { position: "absolute", width: 220, height: 220, borderRadius: 110, backgroundColor: "#FCE5E9", right: -60, top: -80 },
+    capaCirculoPequeno: { position: "absolute", width: 120, height: 120, borderRadius: 60, backgroundColor: "#FCECEF", left: -30, bottom: -50 },
+    botaoCapa: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFF", borderWidth: 1, borderColor: "#F1D9DD", alignItems: "center", justifyContent: "center" },
+    perfilCorpo: { paddingHorizontal: 16, marginTop: -22 },
+    identidadeMobile: { flexDirection: "row", alignItems: "center", gap: 14 },
+    identidadeTextoMobile: { flex: 1, minWidth: 0 },
+    linhaCategoria: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 8 },
+    notaChip: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#FFF7E8", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 },
+    carregandoRodape: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 18 },
+    esqPostCard: { width: 180, backgroundColor: "#FFF", borderRadius: 15, marginRight: 15, overflow: "hidden" },
+    esqReview: { backgroundColor: "#FFF", borderRadius: 17, padding: 15, borderWidth: 1, borderColor: "#EEE5E7", marginBottom: 12 },
+    toast: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#1C2433", borderRadius: 16, padding: 14, elevation: 8, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+    toastIcone: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#16A05A", alignItems: "center", justifyContent: "center" },
+    toastTitulo: { color: "#FFF", fontSize: 14, fontWeight: "800" },
+    toastTexto: { color: "#C9D0DB", fontSize: 12, marginTop: 2 },
+
+    /* ---- Existentes ---- */
     botaoCurtirNovo: { alignSelf: "flex-start", marginHorizontal: 15, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22, borderWidth: 1, borderColor: "#F4CFD4", backgroundColor: "#FFF0F2", flexDirection: "row", alignItems: "center", gap: 7 },
     botaoCurtirTextoNovo: { color: "#B01013", fontWeight: "700", fontSize: 13 },
     localCompacto: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12, backgroundColor: "#FFF", marginHorizontal: 16, marginTop: 18, marginBottom: 8, borderRadius: 19, borderWidth: 1, borderColor: "#F0DFE1", padding: 17 },
     localCompactoIcone: { backgroundColor: "#FCECEF", padding: 10, borderRadius: 12 },
     localCompactoTitulo: { fontSize: 12, fontWeight: "800", color: "#B01013", marginBottom: 3 },
     localCompactoEndereco: { fontSize: 12, color: "#273043", lineHeight: 17 },
-    localCompactoBotao: { backgroundColor: "#B01013", width: "100%", minHeight: 43, flexDirection: "row", justifyContent: "center", paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, alignItems: "center", gap: 8 },
+    localCompactoBotao: { backgroundColor: "#B01013", minHeight: 40, flexDirection: "row", justifyContent: "center", paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, alignItems: "center", gap: 8 },
     localCompactoBotaoTexto: { color: "#FFF", fontWeight: "800", fontSize: 11 },
     edicaoFundo: { flex: 1, backgroundColor: "#FFF" },
     edicaoCabecalho: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: "#F0E4E6" },
@@ -1656,9 +1834,9 @@ const styles = StyleSheet.create({
     edicaoRodape: { flexDirection: "row", gap: 10, justifyContent: "flex-end", padding: 15, borderTopWidth: 1, borderTopColor: "#EDE4E6" },
 
     secaoAvaliacoesNova: { backgroundColor: "#FFF", borderRadius: 20, padding: 15, marginBottom: 24, borderWidth: 1, borderColor: "#F0E7E8" },
-    cabecalhoAvaliacoesNovo: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
+    cabecalhoAvaliacoesNovo: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 14, flexWrap: "wrap" },
     tituloAvaliacoesNovo: { fontSize: 21, fontWeight: "800", color: "#1C2433", marginBottom: 4 },
-    botaoAvaliarNovo: { backgroundColor: "#B01013", borderRadius: 12, minHeight: 42, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+    botaoAvaliarNovo: { backgroundColor: "#B01013", borderRadius: 12, minHeight: 40, paddingHorizontal: 14, paddingVertical: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, alignSelf: "flex-start" },
     botaoAvaliarTextoNovo: { color: "#FFF", fontWeight: "700", fontSize: 12 },
     resumoReviewNovo: { borderRadius: 17, borderWidth: 1, borderColor: "#F4D5D9", backgroundColor: "#FFFBFB", padding: 14, marginBottom: 18 },
     resumoCabecalhoNovo: { flexDirection: "row", alignItems: "center", gap: 15 },
@@ -1694,6 +1872,7 @@ const styles = StyleSheet.create({
     arquivadoEtiquetaTextoNovo: { fontSize: 11, fontWeight: "800", color: "#B01013" },
     restaurarBotaoNovo: { backgroundColor: "#B01013", minHeight: 43, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
 
+    acoesPerfilMobile: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexWrap: "wrap", gap: 9, marginTop: 10 },
     editarWeb: { backgroundColor: "#B01013", paddingHorizontal: 17, paddingVertical: 10, borderRadius: 24, flexDirection: "row", gap: 7, alignItems: "center", alignSelf: "flex-start", marginTop: 10 },
     editarTextoWeb: { color: "#FFF", fontSize: 13, fontWeight: "800" },
     abaWeb: { flex: 1, minHeight: 45, borderRadius: 12, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4, marginHorizontal: 3 },
@@ -1710,19 +1889,19 @@ const styles = StyleSheet.create({
     botaoSecundarioTextoWeb: { color: "#B01013", fontSize: 12, fontWeight: "700" },
     subtituloWeb: { fontSize: 12, color: "#697386", marginBottom: 12 },
     secaoWeb: { backgroundColor: "#FFF", borderRadius: 18, padding: 16, marginBottom: 18 },
-    topoWeb: { backgroundColor: "#FFF", paddingHorizontal: 18, paddingTop: 14, paddingBottom: 24, borderBottomWidth: 1, borderBottomColor: "#E4E8EE" },
-    topoFerramentas: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 22 },
+    topoWeb: { backgroundColor: "#FFF", paddingBottom: 22, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, borderBottomWidth: 1, borderColor: "#F0E1E3", overflow: "hidden" },
+    topoFerramentas: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     identidadeWeb: { flexDirection: "row", alignItems: "center", gap: 16 },
-    avatarWeb: { width: 92, height: 92, borderRadius: 46, backgroundColor: "#F6E7E9", borderWidth: 3, borderColor: "#A2B9D5", alignItems: "center", justifyContent: "center" },
-    nomeWeb: { color: "#1C2433", fontSize: 26, fontWeight: "800" },
-    categoriaWeb: { color: "#B01013", fontSize: 13, fontWeight: "700", marginTop: 5, backgroundColor: "#FCE9EC", alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
+    avatarWeb: { width: 82, height: 82, borderRadius: 41, backgroundColor: "#FFF0F2", borderWidth: 3, borderColor: "#FFF", alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#B01013", shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+    nomeWeb: { color: "#1C2433", fontSize: 21, fontWeight: "800", marginTop: 0 },
+    categoriaWeb: { color: "#B01013", fontSize: 13, fontWeight: "700", backgroundColor: "#FCE9EC", alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
     favoritoWeb: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10, alignSelf: "flex-start", borderWidth: 1, borderColor: "#A2B9D5", borderRadius: 20, paddingVertical: 7, paddingHorizontal: 13 },
     favoritoWebTexto: { color: "#A50910", fontSize: 13, fontWeight: "700" },
-    contatosWeb: { gap: 9, marginTop: 20 },
-    contatoWeb: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "#F7F9FC", borderWidth: 1, borderColor: "#DCE6F0" },
+    contatosWeb: { gap: 9, marginTop: 16 },
+    contatoWeb: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "#FFFBFC", borderWidth: 1, borderColor: "#F0DFE2" },
     contatoRotulo: { fontSize: 11, color: "#6B7280" },
     contatoValor: { fontSize: 14, fontWeight: "600", color: "#26303C" },
-    criarAvaliacao: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", alignSelf: "center", backgroundColor: "#B01013", paddingHorizontal: 22, paddingVertical: 13, borderRadius: 12, marginVertical: 15, minWidth: 180 },
+    criarAvaliacao: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", alignSelf: "flex-end", backgroundColor: "#B01013", paddingHorizontal: 22, paddingVertical: 13, borderRadius: 12, marginTop: 8, marginBottom: 15, minWidth: 180 },
     criarAvaliacaoTexto: { color: "#FFF", fontWeight: "700" },
     modalOverlayWeb: { flex: 1, backgroundColor: "#0009" },
     modalAvaliacaoWeb: { backgroundColor: "#FFF", borderRadius: 18, borderWidth: 2, borderColor: "#A2B9D5", padding: 20 },
@@ -1934,13 +2113,13 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
 
-    estatisticas: { flexDirection: "column", gap: 12, marginBottom: 25 },
-    estatistica: { width: "100%", minHeight: 84, flexDirection: "row", alignItems: "center", gap: 15, paddingHorizontal: 19, paddingVertical: 14, borderRadius: 17, backgroundColor: "#FFF", borderWidth: 1, borderColor: "#F0E1E3", shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 },
+    estatisticas: { flexDirection: "row", gap: 10, marginBottom: 25 },
+    estatistica: { flex: 1, alignItems: "center", paddingVertical: 16, paddingHorizontal: 6, borderRadius: 17, backgroundColor: "#FFF", borderWidth: 1, borderColor: "#F0E1E3", shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 },
     estatisticaIconeNovo: { width: 37, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#FDECEF" },
     estatisticaConteudoNovo: { flex: 1, minWidth: 0 },
     divisor: { display: "none" },
-    numero: { fontSize: 24, fontWeight: "800", color: "#1C2433", letterSpacing: -0.7 },
-    label: { fontSize: 10, color: "#697386", marginTop: 2, lineHeight: 13 },
+    numero: { fontSize: 22, fontWeight: "800", color: "#1C2433", letterSpacing: -0.7, marginTop: 8 },
+    label: { fontSize: 10, color: "#697386", marginTop: 2, lineHeight: 13, textAlign: "center" },
     postsSecaoNova: { backgroundColor: "#FFF", borderRadius: 20, padding: 15, borderWidth: 1, borderColor: "#F0E1E3", marginBottom: 24 },
     postsCabecalhoNovo: { flexDirection: "row", alignItems: "center", marginBottom: 17, gap: 12 },
     postsTituloNovo: { fontSize: 19, fontWeight: "800", color: "#1C2433" },
@@ -1995,9 +2174,9 @@ const styles = StyleSheet.create({
     },
 
     cardPost: {
-        width: 180,
+        width: 230,
         backgroundColor: "#FFF",
-        borderRadius: 15,
+        borderRadius: 18,
         marginRight: 15,
         overflow: "hidden",
         elevation: 2,
@@ -2012,13 +2191,13 @@ const styles = StyleSheet.create({
 
     imagemPost: {
         width: "100%",
-        height: 130,
+        height: 160,
         backgroundColor: "#D0D0D0",
     },
 
     imagemPostSemImagem: {
         width: "100%",
-        height: 130,
+        height: 160,
         backgroundColor: "#D0D0D0",
         alignItems: "center",
         justifyContent: "center",
@@ -2116,14 +2295,14 @@ const styles = StyleSheet.create({
     },
 
     carregando: {
-        alignItems: "center",
-        paddingVertical: 30,
+        alignSelf: "stretch",
+        paddingVertical: 10,
     },
 
     carregandoTexto: {
-        fontSize: 14,
-        marginTop: 10,
-        color: "#555",
+        fontSize: 13,
+        color: "#697386",
+        fontWeight: "600",
     },
 
     cardAvaliacao: {
@@ -2198,13 +2377,15 @@ const styles = StyleSheet.create({
     },
 
     botaoVerMais: {
-        backgroundColor: "#FFFFFF",
-        borderRadius: 28,
-        minHeight: 55,
-        paddingHorizontal: 20,
-        marginHorizontal: -4,
-        marginTop: 5,
-        marginBottom: 25,
+        backgroundColor: "#FFF7F8",
+        borderWidth: 1,
+        borderColor: "#F0DADD",
+        borderRadius: 16,
+        minHeight: 48,
+        paddingHorizontal: 16,
+        marginHorizontal: 0,
+        marginTop: 8,
+        marginBottom: 22,
         flexDirection: "row",
         justifyContent: "center",
         alignItems: "center",

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   pegarAccessToken,
@@ -7,7 +8,9 @@ import {
 } from "../storage/authStorage";
 
 const api = axios.create({
-  baseURL: process.env.EXPO_PUBLIC_API_URL,
+  baseURL: Platform.OS === "web"
+    ? "http://localhost:8000"
+    : process.env.EXPO_PUBLIC_API_URL,
   withCredentials: true,
   timeout: 20000,
 });

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Platform } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Platform } from "react-native";
 import type { ReactNode } from "react";
+import {useMobileAccessibility} from "../../components/MobileAccessibility";
 export function useReducedMotion() {
+  const prefs=useMobileAccessibility();
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
     let active = true;
@@ -17,7 +19,7 @@ export function useReducedMotion() {
       subscription.remove();
     };
   }, []);
-  return reduced;
+  return reduced || prefs.reduced;
 }
 export function Reveal({
   children,
@@ -38,7 +40,8 @@ export function Reveal({
     if (!visible) return;
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 420,
+      duration: 520,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== "web",
     });
     animation.start();
@@ -52,7 +55,7 @@ export function Reveal({
           {
             translateY: progress.interpolate({
               inputRange: [0, 1],
-              outputRange: [18, 0],
+              outputRange: [26, 0],
             }),
           },
         ],

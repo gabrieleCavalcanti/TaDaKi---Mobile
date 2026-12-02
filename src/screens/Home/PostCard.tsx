@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { imageUrl } from "../../api/api";
 import { colors, styles as s } from "./styles";
 import { Reveal } from "./motion";
+import { postDateLabel } from "./model";
 import type { Post } from "./model";
 export default function PostCard({
   post,
@@ -46,16 +47,29 @@ export default function PostCard({
   const [failed, setFailed] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const imageOpacity = useRef(new Animated.Value(1)).current;
+  const imageAnimation = useRef<Animated.CompositeAnimation | null>(null);
+  useEffect(() => {
+    if (reduced) { imageAnimation.current?.stop(); imageOpacity.setValue(1); }
+    return () => imageAnimation.current?.stop();
+  }, [reduced, imageOpacity]);
+  const animateImage = () => {
+    if (reduced) return;
+    imageAnimation.current?.stop();
+    imageOpacity.setValue(0.45);
+    imageAnimation.current = Animated.timing(imageOpacity, { toValue: 1, duration: 380, useNativeDriver: Platform.OS !== "web" });
+    imageAnimation.current.start();
+  };
   const heartScale = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (!liked || reduced) {
+    if (reduced) {
       heartScale.setValue(1);
       return;
     }
     const animation = Animated.sequence([
       Animated.timing(heartScale, {
-        toValue: 1.15,
-        duration: 110,
+        toValue: liked ? 1.32 : 0.88,
+        duration: 150,
         useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(heartScale, {
@@ -87,7 +101,7 @@ export default function PostCard({
                 </Text>
               )}
             </View>
-            <View style={{flex:1,gap:3}}><Text style={s.orgName} numberOfLines={1}>{post.nome_organizacao}</Text><View style={{flexDirection:"row",alignItems:"center",gap:4}}><Ionicons name="location-outline" size={12} color={colors.muted}/><Text numberOfLines={1} style={{color:colors.muted,fontSize:11}}>{post.descricao_categoria || "Negócio local"}</Text></View></View>
+            <View style={{flex:1,gap:3}}><Text style={s.orgName} numberOfLines={1}>{post.nome_organizacao}</Text><Text style={{color:colors.muted,fontSize:12}}>{postDateLabel(post)}</Text><View style={{flexDirection:"row",alignItems:"center",gap:4}}><Ionicons name="location-outline" size={12} color={colors.muted}/><Text numberOfLines={1} style={{color:colors.muted,fontSize:11}}>{post.descricao_categoria || "Negócio local"}</Text></View></View>
           </TouchableOpacity>
           {/* Categoria e favorito ficam juntos. */}
           <View style={s.postHeaderActions}>
@@ -120,7 +134,7 @@ export default function PostCard({
           accessibilityLabel={`Ampliar foto de ${post.titulo}`}
         >
           {post.vincularImagem && !failed ? (
-            <Image source={{ uri: imageUrl(post.vincularImagem) }} style={s.mediaImage} resizeMode="cover" onError={() => setFailed(true)} />
+            <Animated.Image source={{ uri: imageUrl(post.vincularImagem) }} style={[s.mediaImage, { opacity: imageOpacity }]} resizeMode="cover" onLoad={animateImage} onError={() => setFailed(true)} />
           ) : (
             <>
               <Ionicons name="image-outline" size={35} color={colors.muted} />

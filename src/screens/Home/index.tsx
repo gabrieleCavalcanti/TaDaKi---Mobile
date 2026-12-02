@@ -1,3 +1,4 @@
+import {Text, TextInput} from "../../components/MobileAccessibility";
 import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -8,8 +9,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -20,7 +19,7 @@ import type {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 // import type { ViewToken } from "react-native";
-import type { FlatListProps } from "react-native";
+import type { FlatListProps, ScrollViewInstance } from "react-native";
 import type { RootStackParamList } from "../../../App";
 import api, { imageUrl } from "../../api/api";
 import { removerTokens } from "../../storage/authStorage";
@@ -67,21 +66,20 @@ export function FeedScreen({
   const [category, setCategory] = useState(0);
   const [favoritesOnly, setFavoritesOnly] = useState(initialFavorites);
   const [menu, setMenu] = useState(false);
-  const confirmLogout = () =>
-    Alert.alert("Sair da conta", "Deseja realmente sair da sua conta?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Sair",
-        style: "destructive",
-        onPress: () => {
-          setMenu(false);
-          void api
-            .post("/auth/logout")
-            .catch(() => {})
-            .finally(unauthorized);
-        },
-      },
-    ]);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const confirmLogout = () => { setMenu(false); setLogoutOpen(true); };
+  const categoryStrip = useRef<ScrollViewInstance | null>(null);
+  const categoryOffset = useRef(0);
+  const categoryWidth = useRef(0);
+  const categoryContentWidth = useRef(0);
+  const moveCategories = (direction: number) => {
+    const max = Math.max(0, categoryContentWidth.current - categoryWidth.current);
+    const x = Math.max(0, Math.min(max, categoryOffset.current + direction * categoryWidth.current * 0.8));
+    categoryOffset.current = x;
+    categoryStrip.current?.scrollTo({ x, animated: !reduced });
+  };
+  const [brokenCovers, setBrokenCovers] = useState<Set<number>>(new Set());
+  const finishLogout = async () => { setLogoutOpen(false); try { await api.post("/auth/logout", {}, {timeout: 3000}); } catch {} finally { await removerTokens(); navigation.reset({index:0,routes:[{name:"Login"}]}); } };
   const [composer, setComposer] = useState(false);
   const [image, setImage] = useState<Post | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
@@ -204,12 +202,12 @@ export function FeedScreen({
             <>
               <Text style={s.helper}>
                 {discovery.locating
-                  ? "Ordenando por proximidade…"
+                  ? "Ordenando por data e localização…"
                   : !discovery.locations.user.length
-                    ? "Defina sua região para descobrir negócios por proximidade."
+                    ? "Posts mais recentes primeiro. Defina sua região para desempatar por proximidade."
                     : discovery.selectedAddress
                       ? `Região escolhida: ${discovery.selectedAddress.municipio} / ${discovery.selectedAddress.uf}.`
-                      : "Perto do seu endereço cadastrado: rua, bairro, cidade e estado."}
+                      : "Posts mais recentes primeiro; proximidade como desempate."}
               </Text>
               <RegionPicker
                 initial={discovery.locations.user[0]}
@@ -254,7 +252,8 @@ export function FeedScreen({
                   .toLowerCase()
                   .includes(search.toLowerCase()),
               )
-              .slice(0, 10)
+              .filter(org => proximity(discovery.selectedAddress ? [discovery.selectedAddress] : discovery.locations.user, discovery.locations.organizations[Number(org.id_organizacao)] ?? []) <= 2)
+              .slice(0, 3)
               .map((org) => {
                 const post = feed.posts.find(
                   (p) =>
@@ -265,7 +264,7 @@ export function FeedScreen({
                   <View
                     key={org.id_pessoa}
                     style={{
-                      width: 202,
+                      width: "100%",
                       backgroundColor: "white",
                       borderRadius: 15,
                       borderWidth: 1,
@@ -283,9 +282,10 @@ export function FeedScreen({
                           });
                       }}
                     >
-                      {cover ? (
+                      {cover && !brokenCovers.has(Number(org.id_pessoa)) ? (
                         <Image
                           source={{ uri: imageUrl(cover) }}
+                          onError={() => setBrokenCovers(old => new Set([...old, Number(org.id_pessoa)]))}
                           style={{ height: 96, width: "100%" }}
                           resizeMode="cover"
                         />
@@ -403,12 +403,21 @@ export function FeedScreen({
           </TouchableOpacity>
         )}
       </View>
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 6 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Categorias anteriores" onPress={() => moveCategories(-1)} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 22, backgroundColor: "#B01013", alignItems: "center", justifyContent: "center" }}><Ionicons name="chevron-back" size={22} color="white" /></TouchableOpacity>
       <ScrollView
+        ref={categoryStrip}
         horizontal
+        style={{ flex: 1, minWidth: 0 }}
+        onLayout={(event) => { categoryWidth.current = event.nativeEvent.layout.width; }}
+        onContentSizeChange={(width) => { categoryContentWidth.current = width; }}
+        onScroll={(event) => { categoryOffset.current = event.nativeEvent.contentOffset.x; }}
+        scrollEventThrottle={16}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.filters}
+        contentContainerStyle={[s.filters, { paddingHorizontal: 2 }]}
       >
         <TouchableOpacity
+          accessibilityRole="button" accessibilityState={{ selected: !category }}
           style={[s.chip, !category && s.chipActive]}
           onPress={() => setCategory(0)}
         >
@@ -417,6 +426,7 @@ export function FeedScreen({
         {feed.categories.map((item) => (
           <TouchableOpacity
             key={item.id_categoria}
+            accessibilityRole="button" accessibilityState={{ selected: category === Number(item.id_categoria) }}
             style={[
               s.chip,
               category === Number(item.id_categoria) && s.chipActive,
@@ -434,6 +444,8 @@ export function FeedScreen({
           </TouchableOpacity>
         ))}
       </ScrollView>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximas categorias" onPress={() => moveCategories(1)} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 22, backgroundColor: "#B01013", alignItems: "center", justifyContent: "center" }}><Ionicons name="chevron-forward" size={22} color="white" /></TouchableOpacity>
+      </View>
       {feed.notice && (
         <View style={s.notice}>
           <Text style={s.noticeText}>{feed.notice}</Text>
@@ -556,7 +568,7 @@ export function FeedScreen({
             onPress={() => setMenu(true)}
             accessibilityLabel="Abrir menu"
           >
-            <Ionicons name="menu" size={24} color={colors.ink} />
+            <Ionicons name="menu" size={24} color={colors.brand} />
           </TouchableOpacity>
         </View>
       </View>

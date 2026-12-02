@@ -1,8 +1,7 @@
+import {Text, TextInput} from "../../components/MobileAccessibility";
 import React, { useEffect, useState } from "react";
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,

@@ -1,4 +1,5 @@
-import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
+import {Text} from "../MobileAccessibility";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 export default function LoadingScreen({ reduced = false }: { reduced?: boolean }) {
   return <SafeAreaView style={s.page}><View style={s.card} accessibilityRole="progressbar" accessibilityLabel="Carregando publicações"><Image source={require("../../assets/logoTaDaKi.webp")} style={s.logo} resizeMode="contain" /><ActivityIndicator size="large" color="#B01013" animating={!reduced} /><Text style={s.title}>Suas próximas descobertas estão chegando.</Text><Text style={s.copy}>Carregando seu TaDaKi.</Text><View style={s.line} /><Text style={s.copy}>Pertinho de você. Feito por gente.</Text></View></SafeAreaView>;

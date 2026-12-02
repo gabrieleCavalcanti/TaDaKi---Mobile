@@ -1,3 +1,4 @@
+import {Text, TextInput} from "../MobileAccessibility";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -7,8 +8,6 @@ import {
   Modal,
   Platform,
   ScrollView,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -300,7 +299,7 @@ export default function CreatePostModal({
                     </View>
                   </View>
                   <Text style={s.label}>Produto ou serviço</Text>
-                  <TextInput style={s.field} value={title} onChangeText={setTitle} maxLength={150} placeholder="Ex.: Bolo de chocolate artesanal" editable={!busy} />
+                  <TextInput style={s.field} value={title} onChangeText={setTitle} maxLength={150} accessibilityLabel="Ex.: Bolo de chocolate artesanal" placeholder="Ex.: Bolo de chocolate artesanal" editable={!busy} />
                   <Text style={s.counter}>{title.length}/150</Text>
                   <Text style={s.label}>Descrição</Text>
                   <TextInput
@@ -310,7 +309,7 @@ export default function CreatePostModal({
                     ]}
                     value={description}
                     onChangeText={setDescription}
-                    placeholder="Conte os diferenciais, opções e como saber mais."
+                    accessibilityLabel="Conte os diferenciais, opções e como saber mais." placeholder="Conte os diferenciais, opções e como saber mais."
                     multiline
                     maxLength={3000}
                     editable={!busy}

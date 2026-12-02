@@ -1,3 +1,4 @@
+import {Text, TextInput} from "../../components/MobileAccessibility";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -7,8 +8,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -519,7 +518,7 @@ export default function PerfilPessoalScreen({
                   style={st.inputTopo}
                   value={nome}
                   onChangeText={setNome}
-                  placeholder="Digite seu nome"
+                  accessibilityLabel="Digite seu nome" placeholder="Digite seu nome"
                   maxLength={100}
                 />
                 <Text style={st.rotuloTopo}>Nome de usuário</Text>
@@ -527,7 +526,7 @@ export default function PerfilPessoalScreen({
                   style={st.inputTopo}
                   value={username}
                   onChangeText={setUsername}
-                  placeholder="Digite seu nome de usuário"
+                  accessibilityLabel="Digite seu nome de usuário" placeholder="Digite seu nome de usuário"
                   autoCapitalize="none"
                   maxLength={50}
                 />
@@ -654,7 +653,7 @@ export default function PerfilPessoalScreen({
                           style={st.input}
                           value={novoEmail}
                           onChangeText={setNovoEmail}
-                          placeholder="Digite o novo e-mail"
+                          accessibilityLabel="Digite o novo e-mail" placeholder="Digite o novo e-mail"
                           keyboardType="email-address"
                           autoCapitalize="none"
                           autoCorrect={false}

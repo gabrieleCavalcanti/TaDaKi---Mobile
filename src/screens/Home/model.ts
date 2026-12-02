@@ -15,6 +15,7 @@ export type Person = {
 export type Category = { id_categoria: number; descricao: string };
 export type Post = {
   id_post: number;
+  data_postagem?: string | null;
   titulo: string;
   descricao?: string | null;
   vincularImagem?: string | null;
@@ -120,4 +121,9 @@ export function validateImage(type: string, size: number) {
   if (size > 10 * 1024 * 1024) return "A imagem deve ter no máximo 10 MB.";
   if (size <= 0) return "O arquivo está vazio. Escolha outra imagem.";
   return "";
+}
+
+export function postDateLabel(post: Post): string {
+  const date = new Date(post.data_postagem ?? "");
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString("pt-BR") : "Data não registrada";
 }

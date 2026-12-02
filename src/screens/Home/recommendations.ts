@@ -47,8 +47,16 @@ export function recommendations(posts: Post[], likes: Set<number>, favorites: Fa
   }
   const hasInterests = orgs.size > 0 || cats.size > 0;
   const score = (post: Post) => (orgs.get(Number(post.id_organizacao)) ?? 0) + (cats.get(Number(post.id_categoria)) ?? 0);
-  const group = (post: Post) => personalized && hasInterests && score(post) <= 0 ? 1 : 0;
-  const data = posts.slice().sort((a, b) => group(a) - group(b) || proximity(locations.user, locations.organizations[a.id_organizacao] ?? []) - proximity(locations.user, locations.organizations[b.id_organizacao] ?? []) || score(b) - score(a) || Number(b.id_post) - Number(a.id_post));
+  const rank = (p: Post) => proximity(locations.user, locations.organizations[p.id_organizacao] ?? []);
+  const date = (p: Post) => Date.parse(p.data_postagem ?? "") || 0;
+  const pending = posts.slice().sort((a,b) => date(b)-date(a) || rank(a)-rank(b) || (personalized ? score(b)-score(a) : 0) || b.id_post-a.id_post);
+  const data: Post[] = [];
+  while (pending.length) {
+    const last = data[data.length-1];
+    const alternative = last && pending[0].id_organizacao === last.id_organizacao
+      ? pending.findIndex(p => date(p) === date(pending[0]) && rank(p) === rank(pending[0]) && p.id_organizacao !== last.id_organizacao) : -1;
+    data.push(pending.splice(alternative < 0 ? 0 : alternative, 1)[0]);
+  }
   return { posts: data, hasInterests };
 }
 

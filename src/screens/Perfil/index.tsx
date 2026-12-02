@@ -1,7 +1,7 @@
+import { Text, TextInput } from "../../components/MobileAccessibility";
 import React, { useEffect, useState } from "react";
 import {
     View,
-    Text,
     StyleSheet,
     ScrollView,
     TouchableOpacity,
@@ -9,6 +9,7 @@ import {
     Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useReducedMotion } from "../Home/motion";
 import api, { imageUrl } from "../../api/api";
 
 import {
@@ -46,6 +47,7 @@ interface IPost {
 type Aba = "inicio" | "perfil" | "posts" | "avaliacoes";
 
 export default function PerfilScreen({ route, navigation }: any) {
+    const reduced = useReducedMotion();
     const idPessoa = Number(route?.params?.id_pessoa);
 
     const [organizacao, setOrganizacao] =
@@ -53,6 +55,8 @@ export default function PerfilScreen({ route, navigation }: any) {
 
     const [categoria, setCategoria] = useState(NA);
     const [posts, setPosts] = useState<IPost[]>([]);
+    const [buscaPublicacoes, setBuscaPublicacoes] = useState("");
+    const postsFiltrados = posts.filter(post => `${post.titulo ?? ""} ${post.descricao ?? ""}`.toLocaleLowerCase("pt-BR").includes(buscaPublicacoes.trim().toLocaleLowerCase("pt-BR")));
     const [avaliacoes, setAvaliacoes] = useState<IAvaliacao[]>([]);
 
     const [loading, setLoading] = useState(true);
@@ -242,8 +246,8 @@ export default function PerfilScreen({ route, navigation }: any) {
 
     function Loading({ texto }: { texto: string }) {
         return (
-            <View style={styles.carregando}>
-                <ActivityIndicator size="large" color="#111" />
+            <View style={styles.carregando} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="large" color="#111" animating={!reduced} />
                 <Text style={styles.carregandoTexto}>
                     {texto}
                 </Text>
@@ -315,7 +319,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                 <View style={styles.conteudoPost}>
                     <Text
                         style={styles.tituloPost}
-                        numberOfLines={2}
+                        
                     >
                         {post.titulo || NA}
                     </Text>
@@ -323,7 +327,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                     {post.descricao && (
                         <Text
                             style={styles.descricaoPost}
-                            numberOfLines={2}
+                            
                         >
                             {post.descricao}
                         </Text>
@@ -401,7 +405,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                               "Usuário"}
                     </Text>
 
-                    <View style={styles.estrelas}>
+                    <View style={styles.estrelas} accessible accessibilityLabel={`Nota ${nota} de 5`}>
                         {[1, 2, 3, 4, 5].map((estrela) => (
                             <Ionicons
                                 key={estrela}
@@ -441,6 +445,7 @@ export default function PerfilScreen({ route, navigation }: any) {
 
                 {acao && (
                     <TouchableOpacity
+                        accessibilityRole="button" accessibilityLabel={`Ver todos: ${titulo}`}
                         style={styles.verTodos}
                         onPress={() =>
                             mudarAba(
@@ -546,6 +551,7 @@ export default function PerfilScreen({ route, navigation }: any) {
 
                 {!loading && avaliacoes.length > 5 && (
                     <TouchableOpacity
+                        accessibilityRole="button" accessibilityLabel="Ver todas as avaliações"
                         style={styles.botaoVerMais}
                         onPress={() =>
                             mudarAba("avaliacoes")
@@ -616,8 +622,8 @@ export default function PerfilScreen({ route, navigation }: any) {
                     <Text style={styles.titulo}>Posts</Text>
 
                     <Text style={styles.contadorPosts}>
-                        {posts.length}{" "}
-                        {posts.length === 1 ? "post" : "posts"}
+                        {postsFiltrados.length}{" "}
+                        {postsFiltrados.length === 1 ? "post" : "posts"}
                     </Text>
                 </View>
 
@@ -625,12 +631,12 @@ export default function PerfilScreen({ route, navigation }: any) {
                     <Loading texto="Carregando posts..." />
                 )}
 
-                {!loadingPosts && posts.length === 0 && (
+                {!loadingPosts && postsFiltrados.length === 0 && (
                     <SemPosts grande />
                 )}
 
                 {!loadingPosts &&
-                    posts.map((post) => (
+                    postsFiltrados.map((post) => (
                         <PostCompleto
                             key={post.id_post}
                             post={post}
@@ -728,6 +734,7 @@ export default function PerfilScreen({ route, navigation }: any) {
                 {/* CABEÇALHO */}
                 <View style={styles.topo}>
                     <TouchableOpacity
+                        accessibilityRole="button" accessibilityLabel="Voltar"
                         style={styles.botaoVoltar}
                         onPress={() => navigation.goBack()}
                     >
@@ -850,7 +857,10 @@ export default function PerfilScreen({ route, navigation }: any) {
                     )}
 
                     {abaSelecionada === "posts" && (
-                        <AbaPosts />
+                        <View>
+                         <TextInput value={buscaPublicacoes} onChangeText={setBuscaPublicacoes} placeholder="Pesquisar publicações desta organização..." accessibilityLabel="Pesquisar publicações desta organização" style={{borderWidth:1,borderColor:"#aaa",borderRadius:12,padding:12,marginVertical:10,color:"#222"}} />
+                         <AbaPosts />
+                         </View>
                     )}
 
                     {abaSelecionada === "avaliacoes" && (
@@ -877,6 +887,9 @@ export default function PerfilScreen({ route, navigation }: any) {
                     selecionada &&
                         styles.iconeMenuSelecionado,
                 ]}
+                accessibilityRole="tab"
+                accessibilityLabel={({inicio:"Início",perfil:"Perfil",posts:"Publicações",avaliacoes:"Avaliações"})[aba]}
+                accessibilityState={{ selected: selecionada }}
                 onPress={() => mudarAba(aba)}
             >
                 <Ionicons
@@ -922,7 +935,8 @@ const styles = StyleSheet.create({
     },
 
     topo: {
-        height: 215,
+        minHeight: 215,
+        paddingBottom: 24,
         backgroundColor: "#ACCCB1",
         borderBottomLeftRadius: 100,
         borderBottomRightRadius: 100,
@@ -1114,7 +1128,7 @@ const styles = StyleSheet.create({
     },
 
     verTodos: {
-        minHeight: 40,
+        minHeight: 48,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -1199,12 +1213,12 @@ const styles = StyleSheet.create({
     semPostsTexto: {
         marginTop: 10,
         fontSize: 14,
-        color: "#777",
+        color: "#555",
     },
 
     contadorPosts: {
         fontSize: 13,
-        color: "#777",
+        color: "#555",
         fontWeight: "500",
     },
 
@@ -1413,6 +1427,6 @@ const styles = StyleSheet.create({
 
     resumoTexto: {
         fontSize: 13,
-        color: "#777",
+        color: "#555",
     },
 });

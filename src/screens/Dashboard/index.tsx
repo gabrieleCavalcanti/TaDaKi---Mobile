@@ -1,3 +1,4 @@
+import {Text} from "../../components/MobileAccessibility";
 import { useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Reveal, useReducedMotion } from "../Home/motion";
@@ -6,7 +7,6 @@ import {
   ActivityIndicator,
   Image,
   ScrollView,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -86,10 +86,10 @@ export default function Dashboard({
           <TouchableOpacity style={[s.iconButton, dashboard.month >= currentMonth() && { opacity: 0.4 }]} accessibilityLabel="Próximo mês" disabled={dashboard.month >= currentMonth()} onPress={() => dashboard.setMonth(shiftMonth(dashboard.month, 1))}><Ionicons name="chevron-forward" size={20} color={colors.ink} /></TouchableOpacity>
         </View>
         {checking || dashboard.loading ? <ActivityIndicator color={colors.brand} accessibilityLabel="Carregando resultados" /> : authError || dashboard.error ? <View><Text style={s.error} accessibilityRole="alert">{authError || dashboard.error}</Text><TouchableOpacity style={s.primary} onPress={() => authError ? setAttempt(a => a + 1) : dashboard.refresh()}><Text style={s.primaryText}>Tentar novamente</Text></TouchableOpacity></View> : data && <>
-          <View style={d.grid}>{metrics.map(metric => <View style={d.metric} key={metric.label}>
+          <Reveal reduced={reduced}><View style={d.grid}>{metrics.map(metric => <View style={d.metric} key={metric.label}>
             <View style={d.icon}><Ionicons name={metric.icon} size={22} color={colors.ink} /></View>
-            <Text style={d.metricLabel}>{metric.label}</Text><Text style={d.number}>{metric.value.toLocaleString("pt-BR")}</Text><Text style={d.copy}>{metric.copy}</Text>
-          </View>)}</View>
+            <Text accessibilityRole="header" style={d.metricLabel}>{metric.label}</Text><Text style={d.number}>{metric.value.toLocaleString("pt-BR")}</Text><Text style={d.copy}>{metric.copy}</Text>
+          </View>)}</View></Reveal>
           <Reveal reduced={reduced}><View style={d.best}>
             <View style={d.bestHeader}><View style={d.icon}><Ionicons name="trophy-outline" size={22} color={colors.ink} /></View><View style={{ flex: 1 }}><Text style={d.eyebrow}>DESTAQUE DO PERÍODO</Text><Text style={d.bestTitle}>Seu post mais curtido</Text></View></View>
             {data.post_mais_curtido ? <>

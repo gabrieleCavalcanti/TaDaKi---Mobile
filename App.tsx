@@ -4,7 +4,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import Login from "./src/screens/Login";
 import Cadastro from "./src/screens/Cadastro";
-import HomeScreen from "./src/screens/Home";
+import {MobileAccessibility} from "./src/components/MobileAccessibility";
 import Perfil from "./src/screens/Perfil";
 import Likes from "./src/screens/Likes";
 import Sobre from "./src/screens/Institucional/Sobre";
@@ -29,7 +29,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function App() {
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <MobileAccessibility><NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Login" component={Login} />
           <Stack.Screen name="Cadastro" component={Cadastro} />
@@ -45,7 +45,7 @@ export default function App() {
           <Stack.Screen name="Sobre" component={Sobre} />
           <Stack.Screen name="Ajuda" component={Ajuda} />
         </Stack.Navigator>
-      </NavigationContainer>
+      </NavigationContainer></MobileAccessibility>
     </SafeAreaProvider>
   );
 }

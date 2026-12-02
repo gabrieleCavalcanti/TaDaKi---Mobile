@@ -1,10 +1,9 @@
+import {Text, TextInput} from "../../components/MobileAccessibility";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
-  Text,
   Alert,
   TouchableOpacity,
-  TextInput,
   Image,
   StyleSheet,
   Animated,
@@ -246,7 +245,7 @@ export default function LoginScreen() {
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="seu.nome"
+                  accessibilityLabel="Usuário" placeholder="seu.nome"
                   placeholderTextColor="#b0b0b0"
                   value={username}
                   onChangeText={setUsername}
@@ -268,7 +267,7 @@ export default function LoginScreen() {
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="••••••••"
+                  accessibilityLabel="Senha" placeholder="••••••••"
                   placeholderTextColor="#b0b0b0"
                   value={password}
                   onChangeText={setPassword}

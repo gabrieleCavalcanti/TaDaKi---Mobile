@@ -1,5 +1,6 @@
+import {Text} from "../../components/MobileAccessibility";
 import { useState } from "react";
-import { ScrollView, Text, Pressable, StyleSheet, TouchableOpacity } from "react-native";
+import { ScrollView, Pressable, StyleSheet, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

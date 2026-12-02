@@ -1,8 +1,8 @@
 import { StyleSheet } from "react-native";
 export const colors = {
   brand: "#B01013",
-  blue: "#A2B9D5",
-  soft: "#EDF3F8",
+  blue: "#B01013",
+  soft: "#FFF0F1",
   ink: "#252D36",
   muted: "#697682",
   line: "#E0E6EC",
@@ -71,7 +71,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   chipActive: { backgroundColor: "#FFF0F1", borderColor: colors.brand },
-  chipText: { color: colors.muted, fontSize: 11, fontWeight: "600" },
+  chipText: { color: colors.brand, fontSize: 11, fontWeight: "600" },
   chipActiveText: { color: colors.brand },
   card: {
     backgroundColor: "white",
@@ -215,7 +215,7 @@ export const styles = StyleSheet.create({
   },
   menuAccount: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14 },
   menuSection: { fontSize: 10, fontWeight: "700", letterSpacing: 1, color: colors.muted, marginVertical: 10, marginLeft: 12 },
-  menuItemActive: { backgroundColor: colors.soft, borderLeftWidth: 3, borderLeftColor: "#A2B9D5" },
+  menuItemActive: { backgroundColor: colors.soft, borderLeftWidth: 3, borderLeftColor: colors.brand },
   menuTitle: { flex: 1, color: colors.ink, fontSize: 20, fontWeight: "700" },
   menuItem: {
     padding: 15,
